@@ -7,10 +7,20 @@ from src.embedder import Embedder
 from src.store import VectorStore
 from src.rag import RAGAnswerer
 
+def infer_scope(query):
+    q = query.lower()
 
-# -----------------------------
-# 1. Initialize components
-# -----------------------------
+    if "this project" in q or "problem statement" in q:
+        return "PA_report.pdf"
+
+    if "resume" in q or "skills" in q or "experience" in q:
+        return "AkshatResume.pdf"
+
+    if "cn" in q or "computer networks" in q or "osi" in q:
+        return "CN THEORY HANDOUT.pdf"
+
+    return None
+
 embedder = Embedder()
 vector_store = VectorStore(dim=768)
 
@@ -22,36 +32,28 @@ for f in pdf_files:
     print(" -", f)
 
 
-# -----------------------------
-# 2. Ingest each PDF
-# -----------------------------
 for pdf_path in pdf_files:
     print(f"\nProcessing: {pdf_path}")
-
-    # extract raw text
     text = extract_text_from_pdf(pdf_path)
-
-    # chunk text
     chunks = chunk_text(text, max_chars=500)
-
-    # compute embeddings
     embeddings = embedder.embed(chunks)
-
-    # add to vector store with document ID = filename
     doc_id = os.path.basename(pdf_path)
     vector_store.add(embeddings, chunks, doc_id)
 
 print("\nIngestion complete!\n")
-
-
-# -----------------------------
-# 3. Ask a query
-# -----------------------------
 query = "What is the problem statement of this project?"
 query_embedding = embedder.embed([query])[0]
 
-# retrieve relevant chunks across ALL PDFs
-results = vector_store.search(query_embedding, top_k=5)
+scope = infer_scope(query)
+
+print(f"\nInferred scope: {scope if scope else 'GLOBAL'}")
+
+results = vector_store.search(
+    query_embedding,
+    top_k=5,
+    doc_filter=scope
+)
+
 
 print("Retrieved chunks:")
 for r in results:
